@@ -42,11 +42,13 @@ def bind_job(conn, reading_id, job_id):
     ).fetchone()
 
 
-def grade(conn, reading_id, score, flags, signature, rows):
+def grade(conn, reading_id, judged, flags):
     return conn.execute(
         """
         UPDATE fold_readings SET score = %s, flags = %s, baseline_digest = %s,
-            baseline_rows = %s, verdict = %s WHERE id = %s RETURNING *
+            baseline_rows = %s, baseline_id = %s, baseline_source = %s, verdict = %s
+        WHERE id = %s RETURNING *
         """,
-        (score, flags, signature, rows, "anomalous" if flags else "clear", reading_id),
+        (judged["score"], flags, judged["digest"], judged["rows"], judged["baseline_id"],
+         judged["baseline_source"], "anomalous" if flags else "clear", reading_id),
     ).fetchone()

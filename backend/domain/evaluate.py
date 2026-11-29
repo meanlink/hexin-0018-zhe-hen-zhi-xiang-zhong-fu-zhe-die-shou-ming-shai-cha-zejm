@@ -1,6 +1,10 @@
-"""Atomic scoring updates the fold record, quarantine and equipment state together."""
+"""Atomic scoring updates the fold record, quarantine and equipment state together.
+
+The bench always judges with the baseline in use at scoring time, never with a
+candidate that is still undergoing blind acceptance.
+"""
 from core.errors import DomainError
-from domain import anomaly, box_ledger, control_store, fold_store, quarantine_store, station_limits
+from domain import baseline_store, box_ledger, fold_store, quarantine_store, station_limits
 
 
 def reading_result(conn, reading_id):
@@ -10,12 +14,11 @@ def reading_result(conn, reading_id):
     box_ledger.require(asset, "rechecking" if reading["case_id"] else "testing")
     if reading["cycle_no"] != asset["fold_count"]:
         raise DomainError(409, "this fold no longer matches the physical box counter")
-    samples = control_store.reference(conn, asset["format"])
-    score, signature = anomaly.calculate(samples, reading)
+    judged = baseline_store.judge(conn, asset["format"], reading)
     flags = station_limits.measure_flags(asset["format"], reading)
-    if score >= anomaly.ANOMALY_SCORE:
+    if judged["score"] >= judged["threshold"]:
         flags.append("shape_outlier")
-    graded = fold_store.grade(conn, reading_id, score, flags, signature, len(samples))
+    graded = fold_store.grade(conn, reading_id, judged, flags)
 
     case = None
     if reading["case_id"]:
@@ -30,9 +33,11 @@ def reading_result(conn, reading_id):
     return {
         "reading_id": reading_id,
         "box_id": asset["id"],
-        "score": score,
+        "score": judged["score"],
         "flags": flags,
-        "baseline_digest": signature,
+        "baseline_digest": judged["digest"],
+        "baseline_id": judged["baseline_id"],
+        "baseline_source": judged["baseline_source"],
         "verdict": graded["verdict"],
         "box_status": next_state,
         "case_id": case["id"] if case else None,

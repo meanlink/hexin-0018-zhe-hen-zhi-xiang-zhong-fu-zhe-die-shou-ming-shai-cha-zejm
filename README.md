@@ -60,6 +60,16 @@ curl 'http://127.0.0.1:18367/boxes?depot=north' \
 | 退役 | `POST /quarantine/{id}/retire` |
 | 发运和归还 | `POST /boxes/{id}/dispatches`、`POST /dispatches/{id}/return` |
 | 在役折叠参考集 | `GET /baseline`、`POST /baseline/samples` |
+| 基准送审与盲测 | `POST /baseline/candidates`、`GET /baseline/candidates[/{id}]`、`GET /baseline/candidates/pending?format=A40`、`POST /baseline/candidates/{id}/retry` |
+| 启用与撤回基准 | `POST /baseline/candidates/{id}/enable`、`POST /baseline/candidates/{id}/withdraw` |
+
+## 基准送审和盲测
+
+复核员提交新基准时，一次冻结两批同规格留样：**训练批**（无标签，候选真正用于拟合的那批）和**留样批**（已独立验明好坏的实物读数，`verdict` 为 `good` 或 `bad`）。留样批只作盲测材料，任何批次都不得把已登记为留样的样本再当作训练样本提交。
+
+worker 用候选基准和当时在用的基准分别给整批留样打分，各记下误拦（好箱被判离群）和漏放（坏箱未判离群）的只数，存进候选记录。判定标准是两类误判都不高于在用基准，否则候选直接判为不通过。盲测运行失败时，候选保持待测，`POST .../retry` 沿用送审时冻结的同一批训练样本和留样，不会改用当时的库内数据。
+
+盲测期间折叠台照常按在用基准判读，每条读数记下当时所用基准（`baseline_id`、`baseline_source`、`baseline_digest`）。启用候选时系统会重算一次与「此刻在用」基准的对比：通过则接管（原基准转为已取代），若不持平则候选记为不通过、原基准继续在用。同时提交的两个候选第一次都比在用的同一基准；后接班的那个在启用时会和那时在用的基准再比一次。
 
 ## 模型和证据
 

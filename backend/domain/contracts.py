@@ -1,5 +1,6 @@
 """Station vocabularies shared by typed write inputs and workflow policy."""
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -61,3 +62,19 @@ class RepairInput(NoteInput):
 class DispatchInput(StationInput):
     ticket: str = Field(pattern=r"^[A-Z][A-Z0-9-]{2,45}$")
     route_code: str = Field(pattern=r"^[A-Z][A-Z0-9-]{2,45}$")
+
+
+class BatchSample(Measurements):
+    sample_code: str = Field(pattern=r"^[A-Z][A-Z0-9-]{2,45}$")
+    source: str = Field(min_length=3, max_length=160)
+
+
+class RetainedSample(BatchSample):
+    verdict: Literal["good", "bad"]
+
+
+class CandidateInput(StationInput):
+    format: Format
+    threshold: float | None = Field(default=None, gt=0, lt=1)
+    training: list[BatchSample] = Field(max_length=2000)
+    retained: list[RetainedSample] = Field(max_length=2000)

@@ -1,7 +1,7 @@
 """Bench intake enqueues routine and post-repair inspections with typed provenance."""
 from core.errors import DomainError
 from core.jobs import enqueue
-from domain import box_ledger, control_store, fold_store, quarantine_store
+from domain import baseline_store, box_ledger, control_store, fold_store, quarantine_store
 
 
 def _queue(conn, reading_id):
@@ -21,7 +21,7 @@ def submit(conn, box_id, fields, username, recheck=False):
         box_ledger.require(asset, "awaiting_test", "eligible")
         case_id = None
         next_state = "testing"
-    if control_store.size(conn, asset["format"]) < control_store.MIN_BASELINE:
+    if baseline_store.readiness(conn, asset["format"]) < control_store.MIN_BASELINE:
         raise DomainError(409, "not enough control folds for the registered format")
     reading = fold_store.add(conn, asset, case_id, fields, username)
     box_ledger.change(conn, box_id, next_state)
